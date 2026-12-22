@@ -6,6 +6,6 @@ readme = "README.md"
 
 license = "MIT"
 
-keywords = ["color", "lut", "cube", "interpolation"]
+keywords = [ "color", "lut", "cube", "interpolation" ]
 
 description = "Parse and sample 3D .cube color lookup tables in pure MoonBit."

@@ -1,0 +1,41 @@
+name: MoonLUT
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the stable MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Check, build and test
+        run: |
+          moon version --all
+          moon fmt --check
+          for target in wasm-gc js wasm; do
+            moon check --deny-warn --target "$target"
+            moon build --target "$target"
+            moon test --target "$target"
+          done
+      - name: Check runnable examples
+        run: |
+          moon run cmd/main
+          moon run cmd/probe --target wasm -- examples/white-corner.cube 0.5 0.5 0.5 | tee "$RUNNER_TEMP/output"
+          grep -F '0.125 0.125 0.125' "$RUNNER_TEMP/output"
+          grep -F '0.5 0.5 0.5' "$RUNNER_TEMP/output"
+      - name: Compare with FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python3 scripts/verify_ffmpeg.py

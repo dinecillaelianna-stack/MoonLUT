@@ -1,0 +1,46 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/moonlut"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(String) -> Lut3D raise LutError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror LutError {
+  InvalidCube(Int32, String)
+  InvalidBuffer(Int32, Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Interpolation {
+  Trilinear
+  Tetrahedral
+}
+
+pub struct Lut3D {
+  size : Int32
+  title : String?
+  domain_min : Rgb
+  domain_max : Rgb
+  // private fields
+}
+pub fn Lut3D::apply_rgb8(Self, Bytes, Interpolation) -> Bytes raise LutError
+pub fn Lut3D::apply_rgba8(Self, Bytes, Interpolation) -> Bytes raise LutError
+pub fn Lut3D::map_rgb(Self, ArrayView[Rgb], Interpolation) -> Array[Rgb]
+pub fn Lut3D::sample(Self, Rgb, Interpolation) -> Rgb
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Rgb {
+  r : Double
+  g : Double
+  b : Double
+}
+
+// Type aliases
+
+// Traits
