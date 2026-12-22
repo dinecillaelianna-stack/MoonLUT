@@ -54,7 +54,7 @@ fn Lut3D::transform_bytes(
       out[i + 3] = pixels[i + 3]
     }
   }
-  Bytes::from_fixedarray(out)
+  Bytes::from_array(out[:])
 }
 
 ///|
