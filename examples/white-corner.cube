@@ -1,0 +1,12 @@
+# Synthetic impulse. Along the neutral diagonal t, trilinear yields t^3
+# and tetrahedral yields t. Values are ordered with red changing fastest.
+TITLE "White corner"
+LUT_3D_SIZE 2
+0 0 0
+0 0 0
+0 0 0
+0 0 0
+0 0 0
+0 0 0
+0 0 0
+1 1 1
