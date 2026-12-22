@@ -1,4 +1,4 @@
-name = "local/moonlut"
+name = "dinecillaelianna-stack/moonlut"
 
 version = "0.1.0"
 

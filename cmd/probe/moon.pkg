@@ -1,5 +1,5 @@
 import {
-  "local/moonlut",
+  "dinecillaelianna-stack/moonlut",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/string",

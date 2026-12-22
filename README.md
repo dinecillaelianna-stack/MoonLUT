@@ -29,11 +29,11 @@ moon run cmd/probe --target wasm -- examples/swap.cube 0.1 0.2 0.7
 
 ## 在代码中调用
 
-当前源码的模块名为 `local/moonlut`。在本仓库的调用方 `moon.pkg` 中导入该模块。完整示例见 [cmd/main](cmd/main/main.mbt) 和 [cmd/probe](cmd/probe/main.mbt)。
+模块名为 `dinecillaelianna-stack/moonlut`。在另一个项目中从源码试用时，按 [MoonBit 工作区文档](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html) 将两个项目列入同一份 `moon.work` 的 `members` 数组，在调用方 `moon.mod` 中声明 `import { "dinecillaelianna-stack/moonlut@0.1.0" }`。再在调用方的 `moon.pkg` 中导入库。完整示例见 [cmd/main](cmd/main/main.mbt) 和 [cmd/probe](cmd/probe/main.mbt)。
 
 ```moonbit
 import {
-  "local/moonlut",
+  "dinecillaelianna-stack/moonlut",
 }
 ```
 
