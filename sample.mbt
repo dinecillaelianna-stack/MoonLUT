@@ -1,7 +1,7 @@
 ///|
 /// Clamp input coordinates to the declared domain, then interpolate.
 /// NaN uses the lower endpoint on its axis. Float output is not clipped.
-pub fn Lut3D::sample(self : Lut3D, color : Rgb, method : Interpolation) -> Rgb {
+pub fn Lut3D::sample(self : Lut3D, color : Rgb, mode : Interpolation) -> Rgb {
   let n = self.size
   let (r, x) = axis(color.r, self.domain_min.r, self.domain_max.r, n)
   let (g, y) = axis(color.g, self.domain_min.g, self.domain_max.g, n)
@@ -9,7 +9,7 @@ pub fn Lut3D::sample(self : Lut3D, color : Rgb, method : Interpolation) -> Rgb {
   let plane = n * n
   let base = r + g * n + b * plane
   let v = self.grid
-  match method {
+  match mode {
     Trilinear => {
       let top = base + plane
       let a = mix(v[base], v[base + 1], x)
