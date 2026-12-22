@@ -84,3 +84,31 @@ test "3x3x3 affine grid, red-fastest indexing and exact interior cell boundaries
     close(results[1], { r: 1.0, g: 0.375, b: 0.0, })
   }
 }
+
+///|
+test "nonfinite inputs map to finite endpoint samples" {
+  let lut = @moonlut.parse("LUT_3D_SIZE 2\n" + corners)
+  let zero = 0.0
+  for mode in [@moonlut.Trilinear, @moonlut.Tetrahedral] {
+    close(
+      lut.sample({ r: zero / zero, g: 1.0 / zero, b: -1.0 / zero, }, mode),
+      { r: 0.0, g: 1.0, b: 0.0, },
+    )
+  }
+}
+
+///|
+test "all 256 RGB8 values survive a neutral grade with independent alpha" {
+  let lut = @moonlut.parse("LUT_3D_SIZE 2\n" + corners)
+  let pixels = Bytes::makei(1024, i => {
+    let c = i / 4
+    match i % 4 {
+      0 => c.to_byte()
+      1 => (255 - c).to_byte()
+      2 => (17 * c % 256).to_byte()
+      _ => ((c * 5 + 7) % 256).to_byte()
+    }
+  })
+  assert_true(lut.apply_rgba8(pixels, @moonlut.Trilinear) == pixels)
+  assert_true(lut.apply_rgba8(pixels, @moonlut.Tetrahedral) == pixels)
+}
