@@ -1,0 +1,10 @@
+import {
+  "local/moonlut",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "-all+wasm+native"
+
+pkgtype(kind: "executable")
