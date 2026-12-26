@@ -1,0 +1,11 @@
+# Original diagnostic grade. The warm shoulder depends on mixed channels.
+TITLE "Warm highlights"
+LUT_3D_SIZE 2
+0.043 0.062 0.110
+0.880 0.104 0.093
+0.196 0.763 0.180
+1.000 0.902 0.190
+0.058 0.130 0.773
+0.935 0.260 0.697
+0.138 0.756 0.814
+1.000 0.952 0.817

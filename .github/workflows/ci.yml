@@ -34,6 +34,11 @@ jobs:
           moon run cmd/probe --target wasm -- examples/white-corner.cube 0.5 0.5 0.5 | tee "$RUNNER_TEMP/output"
           grep -F '0.125 0.125 0.125' "$RUNNER_TEMP/output"
           grep -F '0.5 0.5 0.5' "$RUNNER_TEMP/output"
+      - name: Build offline demo and verify JS adapter
+        run: |
+          python3 scripts/build_demo.py
+          node scripts/verify_web.mjs
+          test -s _build/MoonLUT.html
       - name: Verify full 130 and 256 grids with both samplers
         run: python3 scripts/verify_large.py
       - name: Compare with FFmpeg
@@ -41,3 +46,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           python3 scripts/verify_ffmpeg.py
+      - name: Upload the tested offline demo
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonLUT-offline
+          path: _build/MoonLUT.html
+          if-no-files-found: error

@@ -2,6 +2,8 @@
 
 在 MoonBit 中解析单个 3D `.cube` 调色表，按颜色或按像素批量采样。核心库只依赖 MoonBit 标准库，支持三线性插值和四面体插值。你可以用同一份色表比较两种算法，也可以检查调色后 RGBA 的透明度是否保留。
 
+[离线试色与完整复现指南](docs/reproduce.md)　登录 GitHub，在 [Actions](https://github.com/dinecillaelianna-stack/MoonLUT/actions/workflows/ci.yml?query=branch%3Amain) 最近一次成功构建的 Artifacts 中下载 `MoonLUT-offline`，解压后打开 `MoonLUT.html`。也可在仓库根目录运行 `python scripts/build_demo.py` 后打开 `_build/MoonLUT.html`。导入图片与 .cube 即可对比两种插值的像素值和 Alpha。核心库仍不依赖浏览器。
+
 ## 先跑一个可以心算的例子
 
 安装 [MoonBit 稳定版工具链](https://www.moonbitlang.com/download/)，在项目根目录执行以下命令。第一个示例使用内置数据，第二个从磁盘读取 UTF-8 文件。两个命令都不需要 FFmpeg。
@@ -101,4 +103,4 @@ JS 目标需要 Node.js。单元测试用截断输入逐个检查全部 255 种�
 
 ## 实现与许可
 
-本项目采用 [MIT](LICENSE) 许可证。由开发者使用 Codex 辅助编写和测试。格式和网格顺序参考 [Adobe Cube LUT Specification 1.0](https://kono.phpage.fr/images/a/a1/Adobe-cube-lut-specification-1.0.pdf) 第 5、7、8 节。仿射测试依据附录 A.4 的关系式构造。两份示例色表和非线性对照数据均由本项目生成。[FFmpeg lut3d](https://ffmpeg.org/ffmpeg-filters.html#lut3d) 仅作为外部对照程序，仓库不含该程序的源码或二进制文件。
+本项目采用 [MIT](LICENSE) 许可证。由开发者使用 Codex 辅助编写和测试。格式和网格顺序参考 [Adobe Cube LUT Specification 1.0](https://kono.phpage.fr/images/a/a1/Adobe-cube-lut-specification-1.0.pdf) 第 5、7、8 节。仿射测试依据附录 A.4 的关系式构造。三份示例色表和非线性对照数据均由本项目生成。[FFmpeg lut3d](https://ffmpeg.org/ffmpeg-filters.html#lut3d) 仅作为外部对照程序，仓库不含该程序的源码或二进制文件。

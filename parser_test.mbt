@@ -128,3 +128,32 @@ test "mixed CR, CRLF and LF count physical lines, including empty lines" {
   reject("# comment\r\nLUT_3D_SIZE 256\r\r\n0 0 0\nbad", 5)
   reject("LUT_3D_SIZE 130\r\n0 0 0\r", 4)
 }
+
+///|
+test "bad title delimiters and a fifth data field identify the offending line" {
+  for
+    (row, expected) in [
+      ("TITLE\"no separator\"", "expected space after TITLE"),
+      ("TITLE unquoted", "expected quoted TITLE"),
+      ("0 0 0 1 1", "too many fields"),
+    ] {
+    try {
+      ignore(
+        @moonlut.parse("LUT_3D_SIZE 2\n# comment\n" + row + "\n" + corners),
+      )
+      fail("accepted malformed row \{row}")
+    } catch {
+      @moonlut.InvalidCube(line, reason) => {
+        assert_true(
+          line == 3,
+          msg="unexpected error on line \{line}: \{reason}",
+        )
+        assert_true(
+          reason == expected,
+          msg="expected \{expected}, got \{reason}",
+        )
+      }
+      e => raise e
+    }
+  }
+}

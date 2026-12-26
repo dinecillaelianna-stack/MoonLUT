@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src blob: data:;connect-src 'none';base-uri 'none'">
+<title>MoonLUT · 插值对照台</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;color:#212527;background:#f4f4f0;--muted:#535d63;--line:#c7ccca;--blue:#1746bb}
+body{margin:0 auto;max-width:1540px;padding:0 4vw 32px}
+header,.bar,.stage,figcaption,footer,.meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding:18px 0}
+h1{font:650 28px/1 "Segoe UI",sans-serif;letter-spacing:-1px;margin:0}
+header b{font-size:16px;font-weight:500;border-left:1px solid var(--line);padding-left:15px}
+header small{margin-left:auto;color:var(--muted)}
+.bar{padding:22px 0;gap:10px}
+button,select{font:inherit;padding:8px 13px;color:inherit;border:1px solid #aeb4b4;background:white;border-radius:5px;cursor:pointer;max-width:100%}
+button:hover,select:hover{background:#e6ecf9;border-color:var(--blue)}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button.primary:hover{background:#113184}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #477adf;outline-offset:3px}
+.bar label{font-weight:600}
+.bar .push{margin-left:auto}
+.stage{justify-content:space-between;color:var(--muted);font-size:14px;gap:6px}
+#status{color:#942207;margin:0 0 10px;overflow-wrap:anywhere}
+#status:empty{display:none}
+#source,#tableName{overflow-wrap:anywhere}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.45vw;margin:10px 0 0}
+figure{margin:0;min-width:0}
+figcaption{font-size:17px;font-weight:600;justify-content:space-between;min-height:48px}
+figcaption button{font-size:13px;font-weight:400;padding:4px 10px}
+canvas{display:block;width:100%;cursor:crosshair;aspect-ratio:4/3;background:repeating-conic-gradient(#d5d9d9 0% 25%,#fbfbfb 0% 50%) 0 0 /18px 18px;object-fit:contain}
+.swatch{display:inline-block;width:20px;height:20px;outline:1px solid #0003}
+.meta{gap:9px;padding:11px 0;font-variant-numeric:tabular-nums;font-size:14px}
+.meta b{font-weight:600}
+.meta small{color:var(--muted);font-size:13px}
+.metrics{display:flex;flex-wrap:wrap;gap:14px 45px;border-block:1px solid var(--line);padding:16px 0;margin-top:10px}
+.metrics div{color:var(--muted);font-size:13px}
+.metrics strong{display:block;color:#151e25;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#alpha{color:#116249}
+#hint{max-width:80ch;margin:18px 0 10px}
+footer{font-size:13px;color:var(--muted);gap:8px;justify-content:space-between}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:0}.bar .push{margin:0}header small{margin:0}canvas{max-height:45vh}.metrics{gap:12px 26px}.bar{padding:12px 0}header{gap:9px}}
+</style>
+<header><h1>MoonLUT</h1><b>插值对照台</b><small>MoonBit → JS　离线运行，数据仅留在本机</small></header>
+<div class="bar">
+ <label for="preset">色表</label><select id="preset"><option value="film">暖调测试表</option><option value="white">白角测试表</option><option value="swap">红蓝互换</option></select>
+ <button id="openLut">导入 .cube</button><input id="lutFile" type="file" accept=".cube" hidden>
+ <button id="reset" class="push">恢复测试图</button><button id="openImage" class="primary">打开图片</button>
+ <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+</div>
+<p id="status" role="alert"></p>
+<div class="stage"><span id="source"></span><span id="tableName"></span></div>
+<main>
+ <figure><figcaption>原图</figcaption><canvas tabindex="0" aria-label="原图，方向键移动取样点"></canvas><div class="meta"></div></figure>
+ <figure><figcaption>三线性插值<button data-save="1">保存 PNG</button></figcaption><canvas tabindex="0" aria-label="三线性输出，方向键移动取样点"></canvas><div class="meta"></div></figure>
+ <figure><figcaption>四面体插值<button data-save="2">保存 PNG</button></figcaption><canvas tabindex="0" aria-label="四面体输出，方向键移动取样点"></canvas><div class="meta"></div></figure>
+</main>
+<section class="metrics">
+ <div>取样位置 (x, y)<strong id="pos"></strong></div>
+ <div>两种结果有差异的像素<strong id="diff"></strong></div>
+ <div>最大 RGB 单通道差值<strong id="max"></strong></div>
+ <div>两种输出与原图的 Alpha 核对<strong id="alpha"></strong></div>
+</section>
+<p id="hint"></p>
+<footer><span>在任意图上点选同一坐标，或用方向键逐像素取样。数值范围为 0 至 255。</span><span>最长边预览 1,024 像素，导出同预览尺寸。</span></footer>
+<script>
+/*__MOONLUT__*/
+</script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id), views=[...document.querySelectorAll('canvas')];
+const samples=/*__TABLES__*/;
+const hints={
+ film:'暖调表在高光和阴影使用不同的通道映射。底部条带从透明过渡到不透明，便于核对 Alpha。',
+ white:'白角表仅最后一个顶点为白色。恢复测试图并查看默认的中灰点，三线性输出 32，四面体输出 128。',
+ swap:'红蓝互换是线性变换。两种插值结果应相同，输出红色和蓝色分量互换，绿色不变。',
+ custom:'自定义色表作用在当前图像的 RGB 数值上，不自动转换色彩空间。'
+};
+let original, outputs, x, y, table='film', fileName='', imageName='', size, imageId=0;
+function chart(){
+ const w=640,h=480, d=new ImageData(w,h);
+ for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+   const t=i/w, v=j/h, k=4*(j*w+i);
+   let rgb=[0,1,2].map(c=>Math.min(1,Math.max(0,Math.abs((t*6+[0,4,2][c])%6-3)-1)));
+   if(v<0.52) rgb=rgb.map(a=>255*(v<0.19 ? 1-(1-a)*(v/0.19) : a*(1-0.91*(v-0.19)/0.33)));
+   else if(v<0.69) rgb=rgb.map(()=>255*t);
+   else if(v<0.88) rgb=[[46,38,38],[100,70,56],[151,102,72],[196,141,105],[226,177,141],[249,216,181],[110,134,92],[78,155,160],[73,101,151],[77,61,107]][Math.floor(10*t)];
+   else rgb=[32,128,230];
+   d.data.set(rgb,k);d.data[k+3]=v<0.88?255:255*i/(w-1);
+ }
+ return d;
+}
+function focusPoint(nx,ny){
+ x=Math.min(original.width-1,Math.max(0,Math.floor(nx)));y=Math.min(original.height-1,Math.max(0,Math.floor(ny)));
+ get('pos').textContent=x+', '+y;
+ const k=4*(y*original.width+x);
+ outputs.forEach((d,i)=>{
+   const [r,g,b,a]=d.slice(k,k+4), el=views[i].nextElementSibling;
+   el.innerHTML='<span class="swatch"></span><b></b><small></small>';
+   el.children[0].style.background='rgb('+[r,g,b]+')';
+   el.children[1].textContent='RGB  '+[r,g,b].join(' / ');
+   el.children[2].textContent='Alpha  '+a;
+ });
+}
+function render(){
+ const {data,width,height}=original;
+ outputs=[data,MoonLUT.apply(data,false),MoonLUT.apply(data,true)];
+ let diff=0,max=0,alpha=0;
+ for(let i=0;i<data.length;i+=4){
+   const a=outputs[1],b=outputs[2];
+   const delta=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+   if(delta)diff++;max=Math.max(max,delta);
+   if(a[i+3]!==data[i+3]||b[i+3]!==data[i+3])alpha++;
+ }
+ views.forEach((c,i)=>{
+   c.width=width;c.height=height;
+   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(outputs[i]),width,height),0,0);
+ });
+ get('source').textContent=imageName+'　'+width+' × '+height;
+ get('tableName').textContent=(fileName||get('preset').selectedOptions[0].textContent)+'　'+size+'³';
+ get('diff').textContent=diff.toLocaleString('zh-CN')+' / '+(data.length/4).toLocaleString('zh-CN');
+ get('max').textContent=max;get('alpha').textContent=alpha?alpha+' 点异常':'逐点一致';
+ get('alpha').style.color=alpha?'#942207':'';
+ get('hint').textContent=hints[table];get('status').textContent='';focusPoint(x,y);
+}
+function setImage(d,name){original=d;imageName=name;x=d.width/2;y=d.height*0.6;render()}
+function setTable(key,text,name=''){
+ const n=MoonLUT.load(text);
+ table=key;fileName=name;size=n;
+ if(key==='custom'&&!get('custom')){const o=new Option('已导入色表','custom');o.id='custom';get('preset').add(o)}
+ if(key==='custom') samples.custom=text;
+ get('preset').value=key;
+ if(original) render();
+}
+get('preset').onchange=e=>{let k=e.target.value;setTable(k,samples[k],k==='custom'?get('custom').dataset.name:'')};
+get('openLut').onclick=()=>get('lutFile').click();
+get('openImage').onclick=()=>get('imageFile').click();
+get('reset').onclick=()=>{imageId++;setImage(chart(),'内置色阶与透明度测试图')};
+get('lutFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+   if(f.size>32*1024*1024)throw Error('演示页限 32 MiB，请用核心库逐行读取大表');
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+   setTable('custom',text,f.name);get('custom').dataset.name=f.name;
+ }catch(err){get('status').textContent='未更换色表。'+err.message}
+};
+get('imageFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';const id=++imageId;
+ let b;
+ try{
+   if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>32*1024*1024)throw Error('请选择 32 MiB 内的 PNG、JPEG 或 WebP');
+   b=await createImageBitmap(f);if(id!==imageId)return;
+   const ratio=Math.min(1,1024/Math.max(b.width,b.height)), c=document.createElement('canvas');
+   c.width=Math.max(1,Math.round(b.width*ratio));c.height=Math.max(1,Math.round(b.height*ratio));
+   const ctx=c.getContext('2d');ctx.drawImage(b,0,0,c.width,c.height);
+   setImage(ctx.getImageData(0,0,c.width,c.height),f.name);
+ }catch(err){if(id===imageId)get('status').textContent='未更换图片。'+err.message}finally{b?.close()}
+};
+for(const c of views){
+ c.onclick=e=>{
+   const r=c.getBoundingClientRect(),s=Math.min(r.width/c.width,r.height/c.height);
+   const u=(e.clientX-r.left-r.width/2)/s+c.width/2,v=(e.clientY-r.top-r.height/2)/s+c.height/2;
+   if(u>=0&&u<c.width&&v>=0&&v<c.height)focusPoint(u,v)
+ };
+ c.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];if(d){e.preventDefault();focusPoint(x+d[0],y+d[1])}};
+}
+for(const btn of document.querySelectorAll('[data-save]'))btn.onclick=()=>{
+ const i=Number(btn.dataset.save),link=document.createElement('a');
+ link.href=views[i].toDataURL('image/png');link.download=i===1?'trilinear.png':'tetrahedral.png';link.click()
+};
+setTable('film',samples.film);setImage(chart(),'内置色阶与透明度测试图');
+</script>
+</html>

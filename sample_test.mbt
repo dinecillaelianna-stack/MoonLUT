@@ -112,3 +112,14 @@ test "all 256 RGB8 values survive a neutral grade with independent alpha" {
   assert_true(lut.apply_rgba8(pixels, @moonlut.Trilinear) == pixels)
   assert_true(lut.apply_rgba8(pixels, @moonlut.Tetrahedral) == pixels)
 }
+
+///|
+test "an interior coordinate can round to the upper vertex of a wide domain" {
+  let lut = @moonlut.parse("DOMAIN_MIN -1e20 0 0\nLUT_3D_SIZE 2\n" + corners)
+  // Although r = 0 is less than 1, IEEE double rounds 1e20 + 1 to 1e20.
+  // The normalized red coordinate is exactly 1, so its last cell must be used.
+  let point : @moonlut.Rgb = { r: 0.0, g: 0.5, b: 0.75, }
+  for mode in [@moonlut.Trilinear, @moonlut.Tetrahedral] {
+    close(lut.sample(point, mode), { r: 1.0, g: 0.5, b: 0.75, })
+  }
+}
