@@ -8,6 +8,8 @@ import {
 // Values
 pub fn parse(String) -> Lut3D raise LutError
 
+pub fn parse_lines(Iter[StringView]) -> Lut3D raise LutError
+
 // Errors
 #derive(@debug.Debug)
 pub(all) suberror LutError {

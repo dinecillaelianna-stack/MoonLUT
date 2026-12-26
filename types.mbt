@@ -22,7 +22,7 @@ pub struct Lut3D {
   title : String?
   domain_min : Rgb
   domain_max : Rgb
-  priv grid : Array[Rgb]
+  priv grid : Grid
 }
 
 ///|

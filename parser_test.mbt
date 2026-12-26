@@ -53,8 +53,25 @@ test "missing, repeated and late headers report the offending line" {
 }
 
 ///|
+test "all Cube 1.0 grid sizes require exactly N cubed rows" {
+  // A single row exercises the size check without constructing the full grid.
+  for n in 2..<=256 {
+    try {
+      ignore(@moonlut.parse("LUT_3D_SIZE \{n}\n0 0 0"))
+      fail("accepted truncated grid of size \{n}")
+    } catch {
+      @moonlut.InvalidCube(line, reason) => {
+        assert_true(line == 3, msg="size \{n}, line \{line}: \{reason}")
+        assert_true(reason == "expected \{n*n*n} rows, got 1", msg=reason)
+      }
+      e => raise e
+    }
+  }
+}
+
+///|
 test "size bounds and exact row count" {
-  for size in ["1", "0", "-1", "130", "2.0", "2147483648", "0x2", "2 2"] {
+  for size in ["1", "0", "-1", "257", "2.0", "2147483648", "0x2", "2 2"] {
     reject("LUT_3D_SIZE " + size + "\n" + corners, 1)
   }
   reject("LUT_3D_SIZE 2\n0 0 0", 3)
@@ -79,4 +96,35 @@ test "reject invalid per-channel ranges and non-IRIDAS variants" {
   reject("DOMAIN_MAX 2 1 -1\nLUT_3D_SIZE 2\n" + corners, 1)
   reject("LUT_1D_SIZE 2\nLUT_3D_SIZE 2\n" + corners, 1)
   reject("LUT_3D_SIZE 2\nLUT_3D_INPUT_RANGE 0 1\n" + corners, 2)
+}
+
+///|
+test "lazy input reads across two storage blocks and the final partial block" {
+  let mut row = -1
+  let lut = @moonlut.parse_lines(
+    Iter(() => {
+      let i = row
+      row += 1
+      if i == -1 {
+        Some("LUT_3D_SIZE 17")
+      } else if i < 17 * 17 * 17 {
+        Some("\{i} \{i % 17} \{i / 289}"[:])
+      } else {
+        None
+      }
+    }),
+  )
+  // 4095 = 15 + 2 * 17 + 14 * 289. The next red vertex starts a new block.
+  let p : @moonlut.Rgb = { r: 15.5 / 16.0, g: 2.0 / 16.0, b: 14.0 / 16.0, }
+  let end : @moonlut.Rgb = { r: 1.0, g: 1.0, b: 1.0, }
+  for mode in [@moonlut.Trilinear, @moonlut.Tetrahedral] {
+    assert_true(lut.sample(p, mode) == { r: 4095.5, g: 15.5, b: 14.0, })
+    assert_true(lut.sample(end, mode) == { r: 4912.0, g: 16.0, b: 16.0, })
+  }
+}
+
+///|
+test "mixed CR, CRLF and LF count physical lines, including empty lines" {
+  reject("# comment\r\nLUT_3D_SIZE 256\r\r\n0 0 0\nbad", 5)
+  reject("LUT_3D_SIZE 130\r\n0 0 0\r", 4)
 }

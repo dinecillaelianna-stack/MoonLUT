@@ -2,6 +2,31 @@
 /// Read one IRIDAS-style 3D .cube from text. All headers must precede
 /// the red-fastest table. The parser never interpolates or clamps stored values.
 pub fn parse(text : String) -> Lut3D raise LutError {
+  // Yield views of the original text, including for CRLF and classic CR files.
+  let mut pos = 0
+  let len = text.length()
+  parse_lines(
+    Iter(() => {
+      guard pos <= len else { None }
+      let start = pos
+      while pos < len && text[pos] != 10 && text[pos] != 13 {
+        pos += 1
+      }
+      let line = text[start:pos]
+      if pos + 1 < len && text[pos] == 13 && text[pos + 1] == 10 {
+        pos += 1
+      }
+      pos += 1
+      Some(line)
+    }),
+  )
+}
+
+///|
+/// Parse one logical line per iterator element, including blank lines.
+/// Callers can generate lines lazily to avoid holding the entire source text.
+/// The returned LUT owns its data and does not retain the source lines.
+pub fn parse_lines(lines : Iter[StringView]) -> Lut3D raise LutError {
   let mut title : String? = None
   let mut lo : Rgb = { r: 0.0, g: 0.0, b: 0.0, }
   let mut hi : Rgb = { r: 1.0, g: 1.0, b: 1.0, }
@@ -10,13 +35,9 @@ pub fn parse(text : String) -> Lut3D raise LutError {
   let mut domain_line = 1
   let mut n = 0
   let mut line = 0
-  let rows : Array[Rgb] = []
-  let source = if text.find("\r") is Some(_) {
-    text.replace_all(old="\r\n", new="\n").replace_all(old="\r", new="\n")
-  } else {
-    text
-  }
-  for raw in source.split("\n") {
+  let rows : Grid = { blocks: [], count: 0, }
+  let tokens : Array[StringView] = []
+  for raw in lines {
     line += 1
     let raw = if line == 1 { raw.trim_start(chars="\uFEFF") } else { raw }
     let trimmed = raw.trim()
@@ -25,7 +46,7 @@ pub fn parse(text : String) -> Lut3D raise LutError {
     }
     // A quoted title may itself contain '#'. Find its closing quote first.
     if trimmed.has_prefix("TITLE") {
-      if rows.length() > 0 || title is Some(_) {
+      if rows.count > 0 || title is Some(_) {
         raise InvalidCube(line, "duplicate or misplaced TITLE")
       }
       let tail = trimmed[5:]
@@ -48,7 +69,7 @@ pub fn parse(text : String) -> Lut3D raise LutError {
       Some((left, _)) => left
       None => trimmed
     }
-    let tokens : Array[StringView] = []
+    tokens.clear()
     for part in content.split("\t") {
       for word in part.split(" ") {
         if !word.is_empty() {
@@ -73,13 +94,13 @@ pub fn parse(text : String) -> Lut3D raise LutError {
         n = @string.parse_int(tokens[1], radix=10) catch {
           _ => raise InvalidCube(line, "invalid grid size")
         }
-        if n < 2 || n > 129 {
-          raise InvalidCube(line, "grid size must be 2..129")
+        if n < 2 || n > 256 {
+          raise InvalidCube(line, "grid size must be 2..256")
         }
       }
       "DOMAIN_MIN" | "DOMAIN_MAX" => {
         let lower = tokens[0] == "DOMAIN_MIN"
-        if rows.length() != 0 || (if lower { has_min } else { has_max }) {
+        if rows.count != 0 || (if lower { has_min } else { has_max }) {
           raise InvalidCube(line, "duplicate or misplaced domain")
         }
         let v = triple(tokens, 1, line)
@@ -100,10 +121,10 @@ pub fn parse(text : String) -> Lut3D raise LutError {
         if n == 0 {
           raise InvalidCube(line, "expected LUT_3D_SIZE before data")
         }
-        if rows.length() >= n * n * n {
+        if rows.count >= n * n * n {
           raise InvalidCube(line, "too many rows")
         }
-        rows.push(triple(tokens, 0, line))
+        rows.push(triple(tokens, 0, line), n * n * n)
       }
     }
   }
@@ -115,8 +136,8 @@ pub fn parse(text : String) -> Lut3D raise LutError {
       domain_line, "each domain minimum must be below its maximum",
     )
   }
-  if rows.length() != n * n * n {
-    raise InvalidCube(line + 1, "expected \{n*n*n} rows, got \{rows.length()}")
+  if rows.count != n * n * n {
+    raise InvalidCube(line + 1, "expected \{n*n*n} rows, got \{rows.count}")
   }
   { size: n, title, domain_min: lo, domain_max: hi, grid: rows, }
 }
@@ -139,6 +160,10 @@ fn triple(
 
 ///|
 fn decimal(token : StringView, line : Int32) -> Double raise LutError {
+  // Small integer components occur frequently in masks and identity edges.
+  if token.length() == 1 && token[0] >= 48 && token[0] <= 57 {
+    return (token[0].to_int() - 48).to_double()
+  }
   for c in token {
     if !(('0' <= c && c <= '9') ||
       c == '.' ||
